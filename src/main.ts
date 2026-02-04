@@ -3,28 +3,28 @@ import { initRender } from "./render-functions";
 import Pagination from "./pagination";
 
 const pagination = new Pagination();
-let query = "";
-const searchForm = document.querySelector(".form");
-const loadMoreButton = document.querySelector(".load-more");
-const gallery = document.querySelector(".gallery");
-const loader = document.querySelector(".loader");
+let query: string = "";
 
-if (!searchForm) throw new Error("Missing .form element in HTML");
-if (!loadMoreButton) throw new Error("Missing .load-more element in HTML");
-if (!gallery) throw new Error("Missing .gallery element in HTML");
-if (!loader) throw new Error("Missing .loader element in HTML");
+// Типізуємо через generic для querySelector
+const searchForm = document.querySelector<HTMLFormElement>(".form");
+const loadMoreButton = document.querySelector<HTMLButtonElement>(".load-more");
+const gallery = document.querySelector<HTMLElement>(".gallery");
+const loader = document.querySelector<HTMLElement>(".loader");
 
-// Initialize render helpers with element instances
+if (!searchForm || !loadMoreButton || !gallery || !loader) {
+  throw new Error("Missing essential DOM elements");
+}
+
 const ui = initRender({ gallery, loader, loadMoreButton });
 
 searchForm.addEventListener("submit", onFormSubmit);
 loadMoreButton.addEventListener("click", onLoadMoreClick);
 
-async function onFormSubmit(event) {
+async function onFormSubmit(event: SubmitEvent): Promise<void> {
   event.preventDefault();
-  const form = event.target;
+  const form = event.currentTarget as HTMLFormElement;
   const formData = new FormData(form);
-  query = formData.get("search-text").trim();
+  query = (formData.get("search-text") as string).trim();
 
   if (query === "") {
     ui.showToast("Please enter a search query.");
@@ -38,12 +38,12 @@ async function onFormSubmit(event) {
   form.reset();
 }
 
-async function onLoadMoreClick() {
+async function onLoadMoreClick(): Promise<void> {
   pagination.next();
   await fetchAndRender();
 }
 
-async function fetchAndRender() {
+async function fetchAndRender(): Promise<void> {
   const isInitial = pagination.current === 1;
   try {
     ui.showLoader();
@@ -52,23 +52,19 @@ async function fetchAndRender() {
     const data = await getImagesByQuery(query, pagination.current);
 
     if (isInitial && data.hits.length === 0) {
-      ui.showToast(
-        "There are no images matching your search query. Try again!"
-      );
+      ui.showToast("There are no images matching your search query. Try again!");
       return;
     }
 
     ui.createGallery(data.hits);
 
-    const isEndOfResults = pagination.isEnd(data.totalHits);
-    if (isEndOfResults) {
+    if (pagination.isEnd(data.totalHits)) {
       ui.hideLoadMoreButton();
       ui.showToast("You've reached the end of search results.");
-      return;
+    } else {
+      ui.showLoadMoreButton();
     }
-
-    ui.showLoadMoreButton();
-  } catch {
+  } catch (error) {
     ui.showToast("An error occurred while fetching images. Try again.");
   } finally {
     ui.hideLoader();
